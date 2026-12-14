@@ -704,7 +704,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
                                   Flexible(
                                     child: Text(
                                       currentMode == 'daily'
-                                          ? "SELLO DEL DÍA"
+                                          ? "RETO DEL DÍA"
                                           : (isNew
                                                 ? "PERGAMINO DESBLOQUEADO"
                                                 : "PARTIDA COMPLETADA"),
@@ -772,8 +772,8 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
                                       const SizedBox(height: 2),
                                       Text(
                                         mistakes == 0
-                                            ? "Sello grabado · Bonus sin errores (0 fallos)"
-                                            : "Sello diario grabado · Pergamino especial",
+                                            ? "Bonus perfecto · 0 errores"
+                                            : "Reto completado · Pergamino especial",
                                         style: TextStyle(
                                           color: colors.primary.withAlpha(175),
                                           fontSize: 11,

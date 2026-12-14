@@ -81,24 +81,41 @@ class SudokuBoard extends StatelessWidget {
 
               return GestureDetector(
                 onTap: () => onCellTap(index),
-                child: Container(
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 160),
+                  curve: Curves.easeOutCubic,
                   decoration: BoxDecoration(
                     color: cellBg,
                     border: Border(right: right, bottom: bottom),
                   ),
                   child: Stack(
                     children: [
-                      if (board[index] != 0)
-                        Center(
-                          child: Text(
-                            "${board[index]}",
-                            style: TextStyle(
-                              fontSize: 26,
-                              fontWeight: initial[index] != 0 ? FontWeight.bold : FontWeight.normal,
-                              color: initial[index] != 0 ? colors.primary : colors.secondary,
-                            ),
+                      Center(
+                        child: AnimatedSwitcher(
+                          duration: const Duration(milliseconds: 220),
+                          switchInCurve: Curves.easeOutBack,
+                          switchOutCurve: Curves.easeIn,
+                          transitionBuilder: (child, anim) => ScaleTransition(
+                            scale: Tween<double>(begin: 0.72, end: 1.0).animate(anim),
+                            child: FadeTransition(opacity: anim, child: child),
                           ),
+                          child: board[index] != 0
+                              ? Text(
+                                  "${board[index]}",
+                                  key: ValueKey('cell_${index}_${board[index]}'),
+                                  style: TextStyle(
+                                    fontSize: 26,
+                                    fontWeight: initial[index] != 0
+                                        ? FontWeight.bold
+                                        : FontWeight.normal,
+                                    color: initial[index] != 0
+                                        ? colors.primary
+                                        : colors.secondary,
+                                  ),
+                                )
+                              : const SizedBox.shrink(key: ValueKey('empty')),
                         ),
+                      ),
                       if (board[index] == 0 && notes[index] != null && notes[index]!.isNotEmpty)
                         Padding(
                           padding: const EdgeInsets.all(1.5),

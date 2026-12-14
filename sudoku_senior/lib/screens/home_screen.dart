@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 import '../managers/game_storage.dart';
@@ -5,7 +6,6 @@ import '../managers/ad_manager.dart';
 import '../managers/audio_manager.dart';
 import '../widgets/zen_background.dart';
 import '../widgets/stats_dialog.dart';
-import '../widgets/daily_calendar.dart';
 import 'game_screen.dart';
 import 'settings_screen.dart';
 import 'collection_screen.dart';
@@ -19,19 +19,25 @@ class HomeScreen extends StatefulWidget {
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
+class _HomeScreenState extends State<HomeScreen>
+    with WidgetsBindingObserver, SingleTickerProviderStateMixin {
   bool _hasSavedGame = false;
   bool _diabolicoUnlocked = false;
   int _maestroWins = 0;
   bool _isDailyCompletedToday = false;
   int _dailyStreak = 0;
 
+  late final AnimationController _introCtrl;
   BannerAd? _bannerAd;
   bool _isBannerLoaded = false;
 
   @override
   void initState() {
     super.initState();
+    _introCtrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 950),
+    )..forward();
     WidgetsBinding.instance.addObserver(this);
     _checkState();
     _loadBanner();
@@ -55,9 +61,56 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   @override
   void dispose() {
+    _introCtrl.dispose();
     WidgetsBinding.instance.removeObserver(this);
     _bannerAd?.dispose();
     super.dispose();
+  }
+
+  PageRoute<T> _zenRoute<T>(Widget page) {
+    return PageRouteBuilder<T>(
+      transitionDuration: const Duration(milliseconds: 340),
+      reverseTransitionDuration: const Duration(milliseconds: 260),
+      pageBuilder: (_, _, _) => page,
+      transitionsBuilder: (_, animation, _, child) {
+        final curved = CurvedAnimation(
+          parent: animation,
+          curve: Curves.easeOutCubic,
+          reverseCurve: Curves.easeInCubic,
+        );
+        return FadeTransition(
+          opacity: curved,
+          child: SlideTransition(
+            position: Tween<Offset>(
+              begin: const Offset(0, 0.035),
+              end: Offset.zero,
+            ).animate(curved),
+            child: child,
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _staggeredReveal({
+    required double begin,
+    required double end,
+    required Widget child,
+  }) {
+    final curve = CurvedAnimation(
+      parent: _introCtrl,
+      curve: Interval(begin, end, curve: Curves.easeOutCubic),
+    );
+    return FadeTransition(
+      opacity: curve,
+      child: SlideTransition(
+        position: Tween<Offset>(
+          begin: const Offset(0, 0.08),
+          end: Offset.zero,
+        ).animate(curve),
+        child: child,
+      ),
+    );
   }
 
   @override
@@ -92,21 +145,28 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     AudioManager.playClick();
     Navigator.push(
       context,
-      MaterialPageRoute(
-        builder: (context) =>
-            GameScreen(mode: mode, difficulty: difficulty, gridSize: gridSize),
+      _zenRoute(
+        GameScreen(mode: mode, difficulty: difficulty, gridSize: gridSize),
       ),
-    ).then((_) => _checkState());
+    ).then((_) {
+      _checkState();
+      if (mounted) {
+        _introCtrl.forward(from: 0.25);
+      }
+    });
   }
 
   void _continueGame(BuildContext context) {
     AudioManager.playClick();
     Navigator.push(
       context,
-      MaterialPageRoute(
-        builder: (context) => GameScreen(mode: 'continue', difficulty: 1),
-      ),
-    ).then((_) => _checkState());
+      _zenRoute(GameScreen(mode: 'continue', difficulty: 1)),
+    ).then((_) {
+      _checkState();
+      if (mounted) {
+        _introCtrl.forward(from: 0.25);
+      }
+    });
   }
 
   void _showDifficultyDialog(BuildContext context, String mode) {
@@ -326,89 +386,125 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 showStatsDialog(context);
               },
             ),
-            IconButton(
-              icon: Icon(Icons.settings, color: colors.primary),
-              tooltip: "Ajustes",
-              onPressed: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (context) => const SettingsScreen(),
-                  ),
-                );
-              },
-            ),
-            IconButton(
-              icon: Icon(Icons.palette_outlined, color: colors.primary),
-              tooltip: "Cambiar Tema",
-              onPressed: widget.onThemeChanged,
-            ),
+              IconButton(
+                icon: Icon(Icons.settings, color: colors.primary),
+                tooltip: "Ajustes",
+                onPressed: () {
+                  Navigator.push(
+                    context,
+                    _zenRoute(const SettingsScreen()),
+                  );
+                },
+              ),
+              IconButton(
+                icon: Icon(Icons.palette_outlined, color: colors.primary),
+                tooltip: "Cambiar Tema",
+                onPressed: widget.onThemeChanged,
+              ),
           ],
         ),
         body: SafeArea(
           child: Column(
             children: [
-              // ── CABECERA ──────────────────────────────────────────
+              // ── CABECERA ANIMADA ───────────────────────────────────
               Padding(
                 padding: EdgeInsets.only(top: isSmall ? 4 : 10, bottom: 0),
                 child: Column(
                   children: [
-                    // Círculo Ensō con título superpuesto
-                    Stack(
-                      alignment: Alignment.center,
-                      children: [
-                        // Círculo decorativo (referencia al Ensō del fondo)
-                        Container(
-                          width: isSmall ? 130 : 160,
-                          height: isSmall ? 130 : 160,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: colors.surface.withAlpha(220),
-                            border: Border.all(
-                              color: colors.secondary.withAlpha(200),
-                              width: 3,
-                            ),
-                            boxShadow: [
-                              BoxShadow(
-                                color: colors.secondary.withAlpha(30),
-                                blurRadius: 16,
-                                spreadRadius: 2,
+                    // Círculo Ensō animado con kanji y trazos
+                    AnimatedBuilder(
+                      animation: _introCtrl,
+                      builder: (context, child) {
+                        final ringT = CurvedAnimation(
+                          parent: _introCtrl,
+                          curve: const Interval(0.0, 0.65, curve: Curves.easeOutCubic),
+                        ).value;
+                        final popT = CurvedAnimation(
+                          parent: _introCtrl,
+                          curve: const Interval(0.05, 0.55, curve: Curves.easeOutBack),
+                        ).value;
+                        final size = isSmall ? 130.0 : 160.0;
+                        return Transform.scale(
+                          scale: 0.72 + 0.28 * popT,
+                          child: Opacity(
+                            opacity: ringT.clamp(0.0, 1.0),
+                            child: SizedBox(
+                              width: size + 24,
+                              height: size + 24,
+                              child: Stack(
+                                alignment: Alignment.center,
+                                children: [
+                                  CustomPaint(
+                                    size: Size(size + 24, size + 24),
+                                    painter: _EnsoBrushRingPainter(
+                                      progress: ringT,
+                                      color: colors.secondary,
+                                    ),
+                                  ),
+                                  Container(
+                                    width: size,
+                                    height: size,
+                                    decoration: BoxDecoration(
+                                      shape: BoxShape.circle,
+                                      color: colors.surface.withAlpha(225),
+                                      border: Border.all(
+                                        color: colors.secondary.withAlpha(200),
+                                        width: 3,
+                                      ),
+                                      boxShadow: [
+                                        BoxShadow(
+                                          color: colors.secondary.withAlpha(
+                                            (24 * ringT).round(),
+                                          ),
+                                          blurRadius: 18,
+                                          spreadRadius: 2,
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  Text(
+                                    "数",
+                                    style: TextStyle(
+                                      fontSize: isSmall ? 46 : 56,
+                                      color: colors.primary,
+                                      fontFamily: 'Serif',
+                                      fontWeight: FontWeight.bold,
+                                      height: 1,
+                                    ),
+                                  ),
+                                ],
                               ),
-                            ],
+                            ),
                           ),
-                        ),
-                        // Kanji centrado
-                        Text(
-                          "数",
-                          style: TextStyle(
-                            fontSize: isSmall ? 46 : 56,
-                            color: colors.primary,
-                            fontFamily: 'Serif',
-                            fontWeight: FontWeight.bold,
-                            height: 1,
-                          ),
-                        ),
-                      ],
+                        );
+                      },
                     ),
                     const SizedBox(height: 6),
-                    // Títulos pegados al círculo
-                    Text(
-                      "S U D O K U",
-                      style: TextStyle(
-                        fontSize: isSmall ? 20 : 24,
-                        fontWeight: FontWeight.w900,
-                        color: colors.primary,
-                        letterSpacing: 8,
-                        height: 1.1,
-                      ),
-                    ),
-                    Text(
-                      "禅  Z E N",
-                      style: TextStyle(
-                        fontSize: 10,
-                        fontWeight: FontWeight.w400,
-                        color: colors.secondary,
-                        letterSpacing: 6,
+                    _staggeredReveal(
+                      begin: 0.15,
+                      end: 0.6,
+                      child: Column(
+                        children: [
+                          Text(
+                            "S U D O K U",
+                            style: TextStyle(
+                              fontSize: isSmall ? 20 : 24,
+                              fontWeight: FontWeight.w900,
+                              color: colors.primary,
+                              letterSpacing: 8,
+                              height: 1.1,
+                            ),
+                          ),
+                          Text(
+                            "禅  Z E N",
+                            style: TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w400,
+                              color: colors.secondary,
+                              letterSpacing: 6,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ],
@@ -421,7 +517,14 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   horizontal: 20,
                   vertical: 12,
                 ),
-                child: _gridDivider(colors),
+                child: SizeTransition(
+                  sizeFactor: CurvedAnimation(
+                    parent: _introCtrl,
+                    curve: const Interval(0.18, 0.55, curve: Curves.easeOutCubic),
+                  ),
+                  axis: Axis.horizontal,
+                  child: _gridDivider(colors),
+                ),
               ),
 
               // ── OPCIONES DE JUEGO ──────────────────────────────────
@@ -438,29 +541,37 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
                             if (_hasSavedGame) ...[
-                              _buildContinueCard(context, colors),
-                              const SizedBox(height: 8),
+                              _staggeredReveal(
+                                begin: 0.20,
+                                end: 0.62,
+                                child: _buildContinueCard(context, colors),
+                              ),
+                              const SizedBox(height: 10),
                             ],
 
-                            // Reto del Día
-                            _buildDailyChallengeCard(context, colors),
-                            TextButton.icon(
-                              onPressed: () => showDialog<void>(
-                                context: context,
-                                builder: (_) => const DailyCalendar(),
-                              ),
-                              icon: const Icon(Icons.calendar_month_outlined),
-                              label: const Text('Calendario de sellos'),
+                            // Reto del Día (limpio, sin calendario de sellos)
+                            _staggeredReveal(
+                              begin: 0.28,
+                              end: 0.72,
+                              child: _buildDailyChallengeCard(context, colors),
                             ),
-                            const SizedBox(height: 8),
+                            const SizedBox(height: 12),
 
                             // Opciones de juego
-                            _buildModeSection(context, colors),
+                            _staggeredReveal(
+                              begin: 0.38,
+                              end: 0.84,
+                              child: _buildModeSection(context, colors),
+                            ),
 
-                            const SizedBox(height: 8),
+                            const SizedBox(height: 12),
 
                             // Biblioteca de sabiduría
-                            _buildLibraryCard(context, colors),
+                            _staggeredReveal(
+                              begin: 0.48,
+                              end: 0.96,
+                              child: _buildLibraryCard(context, colors),
+                            ),
                           ],
                         ),
                       ),
@@ -587,7 +698,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           style: TextStyle(color: colors.primary, fontFamily: 'Serif'),
         ),
         content: Text(
-          "Ya sellaste el reto de hoy (racha actual: $_dailyStreak ${_dailyStreak == 1 ? 'día' : 'días'}). ¿Deseas jugarlo de nuevo como práctica?",
+          "Ya completaste el reto de hoy (racha actual: $_dailyStreak ${_dailyStreak == 1 ? 'día' : 'días'}). ¿Deseas jugarlo de nuevo como práctica?",
           style: TextStyle(color: colors.primary.withAlpha(185)),
         ),
         actions: [
@@ -611,7 +722,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     final completed = _isDailyCompletedToday;
     final accent = completed ? colors.primary : colors.secondary;
 
-    return InkWell(
+    return _ZenPressCard(
       onTap: () => _onDailyChallengeTap(context),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
@@ -687,7 +798,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   const SizedBox(height: 2),
                   Text(
                     completed
-                        ? "${_formatTodayShort()} · Sello diario grabado"
+                        ? "${_formatTodayShort()} · Completado hoy"
                         : "${_formatTodayShort()} · Tablero único del día",
                     style: TextStyle(
                       fontSize: 10.5,
@@ -732,7 +843,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   Widget _buildContinueCard(BuildContext context, ColorScheme colors) {
-    return InkWell(
+    return _ZenPressCard(
       onTap: () => _continueGame(context),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
@@ -801,7 +912,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     ColorScheme colors, {
     required Color accentColor,
   }) {
-    return InkWell(
+    return _ZenPressCard(
       onTap: onTap,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
@@ -849,10 +960,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   Widget _buildLibraryCard(BuildContext context, ColorScheme colors) {
-    return InkWell(
+    return _ZenPressCard(
       onTap: () => Navigator.push(
         context,
-        MaterialPageRoute(builder: (context) => const CollectionScreen()),
+        _zenRoute(const CollectionScreen()),
       ),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
@@ -907,5 +1018,73 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         ),
       ),
     );
+  }
+}
+
+class _ZenPressCard extends StatefulWidget {
+  final VoidCallback onTap;
+  final Widget child;
+
+  const _ZenPressCard({required this.onTap, required this.child});
+
+  @override
+  State<_ZenPressCard> createState() => _ZenPressCardState();
+}
+
+class _ZenPressCardState extends State<_ZenPressCard> {
+  bool _pressed = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTapDown: (_) => setState(() => _pressed = true),
+      onTapUp: (_) {
+        setState(() => _pressed = false);
+        widget.onTap();
+      },
+      onTapCancel: () => setState(() => _pressed = false),
+      child: AnimatedScale(
+        scale: _pressed ? 0.965 : 1.0,
+        duration: const Duration(milliseconds: 110),
+        curve: Curves.easeOutCubic,
+        child: widget.child,
+      ),
+    );
+  }
+}
+
+class _EnsoBrushRingPainter extends CustomPainter {
+  final double progress;
+  final Color color;
+
+  const _EnsoBrushRingPainter({
+    required this.progress,
+    required this.color,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (progress <= 0) return;
+    final center = Offset(size.width / 2, size.height / 2);
+    final outerRadius = (size.width / 2) - 4;
+    final paint = Paint()
+      ..color = color.withAlpha((85 * progress).round())
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.0
+      ..strokeCap = StrokeCap.round;
+
+    canvas.drawArc(
+      Rect.fromCircle(center: center, radius: outerRadius),
+      -math.pi * 0.45,
+      math.pi * 1.72 * progress,
+      false,
+      paint,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _EnsoBrushRingPainter oldDelegate) {
+    return oldDelegate.progress != progress || oldDelegate.color != color;
   }
 }

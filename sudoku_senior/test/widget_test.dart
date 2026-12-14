@@ -57,5 +57,7 @@ void main() {
     
     // Verify that the title is present (using textContaining to be safe)
     expect(find.textContaining('S U D O K U'), findsOneWidget);
+    expect(find.text('RETO DEL DÍA'), findsOneWidget);
+    expect(find.text('Calendario de sellos'), findsNothing);
   });
 }
